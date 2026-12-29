@@ -54,11 +54,11 @@ ne pas les modifier.
 
 ## Publier
 
-Le workflow `portail.yml` construit le site à chaque modification et chaque nuit, mais
-**ne le publie pas** tant que ce n'est pas activé. Pour GitHub Pages :
+Le workflow `portail.yml` construit et publie le site sur GitHub Pages à chaque modification
+et chaque nuit. À faire une seule fois : *Settings → Pages → Source*, choisir **GitHub Actions**.
 
-1. *Settings → Pages → Source* : choisir **GitHub Actions**.
-2. *Settings → Secrets and variables → Actions → Variables* : créer `PUBLIER_PAGES` = `true`.
+Pour suspendre la publication, créer la variable `PUBLIER_PAGES` = `false` dans
+*Settings → Secrets and variables → Actions → Variables*.
 
 Sauf avec GitHub Enterprise Cloud, un site GitHub Pages est **public**. Pour une
 documentation interne, héberger `dist/` derrière une authentification et définir

@@ -56,14 +56,14 @@ jobs:
           STRICT: ${{ github.event_name == 'pull_request' && '1' || '0' }}
 
       - uses: actions/upload-pages-artifact@v5
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.PUBLIER_PAGES == 'true'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.PUBLIER_PAGES != 'false'
         with:
           path: dist
 
   publier:
     needs: construire
-    # Désactivé par défaut : le site GitHub Pages est public.
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.PUBLIER_PAGES == 'true'
+    # Site public. Pour suspendre la publication : variable PUBLIER_PAGES = false.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.PUBLIER_PAGES != 'false'
     runs-on: ubuntu-latest
     permissions:
       pages: write
