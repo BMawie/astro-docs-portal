@@ -1,9 +1,9 @@
 ---
-import { libelleSection, lien, listerPages, projets } from '../lib/portail';
+import { libelleSection, lien, listerPages, projets, type Page } from '../lib/portail';
 
 const pages = await listerPages();
 const sections = [...new Set(pages.map((p) => p.section).filter(Boolean))];
-const nom = (section: string) => (section ? libelleSection(section) : 'Présentation');
+const nom = (p: Page) => (p.section ? libelleSection(p.section) : p.id === p.projet.slug ? 'Présentation' : 'Document');
 ---
 
 <liste-pages class="not-content">
@@ -32,7 +32,7 @@ const nom = (section: string) => (section ? libelleSection(section) : 'Présenta
         <ul>
           {siennes.map((p) => (
             <li data-page data-projet={projet.slug} data-section={p.section}>
-              <span class="section">{nom(p.section)}</span>
+              <span class="section">{nom(p)}</span>
               <div>
                 <a href={lien(`${p.id}/`)}>{p.titre}</a>
                 {p.description && <p>{p.description}</p>}

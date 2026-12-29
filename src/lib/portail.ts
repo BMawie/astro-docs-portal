@@ -9,6 +9,8 @@ export interface Projet {
   statut: string;
   repo: string;
   interne: boolean;
+  /** Vient du dépôt de contributions. */
+  contribution: boolean;
   pages: number;
 }
 
@@ -63,7 +65,7 @@ export type Page = Awaited<ReturnType<typeof listerPages>>[number];
 /** Version Markdown d'une page, autonome : contexte en tête et liens absolus. */
 export function enMarkdown(page: Page, site: URL | undefined) {
   const absolu = (chemin: string) => new URL(chemin, site).href;
-  const corps = page.corps.replaceAll(`](${BASE}`, `](${absolu(BASE)}`).trim();
+  const corps = page.corps.replaceAll(`](${BASE}`, `](${absolu(BASE)}`).replaceAll(`](<${BASE}`, `](<${absolu(BASE)}`).trim();
   return [
     `# ${page.titre}`,
     page.description && `> ${page.description}`,

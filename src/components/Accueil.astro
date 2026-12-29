@@ -31,6 +31,7 @@ const date = new Intl.DateTimeFormat('fr-CH', { dateStyle: 'long', timeZone: 'Eu
   <section aria-labelledby="projets">
     <div class="tete">
       <h2 id="projets">Projets</h2>
+      <a class="proposer" href={lien('aide/projets/publier-un-document/')}>Publier un document</a>
       {applicatifs.length > 6 && (
         <filtre-projets>
           <input type="search" placeholder="Filtrer les projets" aria-label="Filtrer les projets" />
@@ -41,18 +42,20 @@ const date = new Intl.DateTimeFormat('fr-CH', { dateStyle: 'long', timeZone: 'Eu
       {applicatifs.map((p) => {
         const siennes = pages.filter((page) => page.projet === p);
         const sections = [...new Set(siennes.map((page) => page.section).filter(Boolean))];
+        // Un petit projet n'a souvent pas de sections : on montre alors ses pages.
+        const acces = sections.length
+          ? sections.map((s) => ({ id: siennes.find((page) => page.section === s)!.id, texte: libelleSection(s) }))
+          : siennes.filter((page) => page.id !== p.slug).slice(0, 5).map((page) => ({ id: page.id, texte: page.titre }));
         return (
           <li data-projet>
             <div>
               <h3><a href={lien(`${p.slug}/`)}>{p.label}</a></h3>
-              <p class="meta">{[p.domaine, p.statut, `${p.pages} pages`].filter(Boolean).join(' · ')}</p>
+              <p class="meta">{[p.domaine, p.statut, `${p.pages} page${p.pages > 1 ? 's' : ''}`].filter(Boolean).join(' · ')}</p>
             </div>
             <div>
               <p>{p.description}</p>
               <ul class="sections">
-                {sections.map((s) => (
-                  <li><a href={lien(`${siennes.find((page) => page.section === s)!.id}/`)}>{libelleSection(s)}</a></li>
-                ))}
+                {acces.map((a) => <li><a href={lien(`${a.id}/`)}>{a.texte}</a></li>)}
               </ul>
             </div>
           </li>

@@ -10,6 +10,12 @@ sections:
   exploitation: Exploitation
   reference: Référence
 
+# Petits projets sans dépôt propre : chaque dossier de ce dépôt est un projet.
+# Rien à déclarer ici pour en ajouter un.
+contributions:
+  repo: BMawie/astro-docs-contributions
+  ref: main
+
 projets:
   - slug: vaudtax
     label: VaudTax

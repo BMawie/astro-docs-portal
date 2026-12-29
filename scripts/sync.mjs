@@ -2,15 +2,18 @@
 //
 //   npm run sync
 //   PROJETS_LOCAUX="vaudtax=../astro-projet-vaudtax" npm run dev   # prévisualiser un dossier local
+//   PROJETS_LOCAUX="contributions=../astro-docs-contributions"          # idem pour les contributions
 //   GIT_TOKEN=... npm run sync                                     # dépôts privés
 //   STRICT=1 npm run sync                                          # échouer au premier avertissement
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parse } from 'yaml';
+import { parse, stringify } from 'yaml';
 import { BASE, STRICT } from '../portail.config.mjs';
-import { idPage, transformerPage } from './lib/transformer.mjs';
+import { construireAccueil, enSlug, estAccepte, lireProjet, titreDepuisNom } from './lib/contributions.mjs';
+import { estPage, idPage, separerFrontmatter, transformerPage } from './lib/transformer.mjs';
+import { convertirWord } from './lib/word.mjs';
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE = path.join(RACINE, '.cache/projets');
@@ -18,7 +21,7 @@ const PAGES = path.join(RACINE, 'src/content/docs');
 const FICHIERS = path.join(RACINE, 'public/fichiers');
 const GENERE = path.join(RACINE, 'src/generated');
 
-const { sections = {}, projets } = parse(fs.readFileSync(path.join(RACINE, 'projects.yml'), 'utf8'));
+const { sections = {}, projets, contributions } = parse(fs.readFileSync(path.join(RACINE, 'projects.yml'), 'utf8'));
 const locaux = new Map(
   (process.env.PROJETS_LOCAUX ?? '').split(',').filter(Boolean).map((e) => {
     const i = e.indexOf('=');
@@ -27,10 +30,10 @@ const locaux = new Map(
 );
 
 function verifier(projet, vus) {
-  const erreur = (m) => { throw new Error(`projects.yml, projet « ${projet.slug} » : ${m}`); };
+  const erreur = (m) => { throw new Error(`projet « ${projet.slug} » : ${m}`); };
   if (!/^[a-z0-9][a-z0-9-]*$/.test(projet.slug ?? '')) erreur('slug invalide (minuscules, chiffres et tirets)');
-  if (vus.has(projet.slug)) erreur('slug en double');
-  if (['fichiers', 'pagefind', 'toutes-les-pages'].includes(projet.slug)) erreur('slug réservé');
+  if (vus.has(projet.slug)) erreur('cette adresse est déjà prise par un autre projet');
+  if (['fichiers', 'pagefind', 'toutes-les-pages', 'contributions'].includes(projet.slug)) erreur('slug réservé');
   if (!projet.label) erreur('label manquant');
   if (!/^[\w.-]+\/[\w.-]+$/.test(projet.repo ?? '')) erreur('repo attendu sous la forme organisation/depot');
   if (!/^[\w][\w./-]*$/.test(projet.ref)) erreur('ref invalide');
@@ -65,7 +68,8 @@ function recuperer(projet) {
 /** Liste les fichiers, sans suivre les liens symboliques ni les éléments cachés. */
 function lister(dossier, prefixe = '') {
   return fs.readdirSync(path.join(dossier, prefixe), { withFileTypes: true }).flatMap((e) => {
-    if (e.name.startsWith('.')) return [];
+    // « ~$ » : fichier temporaire d'un document ouvert dans Word.
+    if (e.name.startsWith('.') || e.name.startsWith('~$')) return [];
     const relatif = path.posix.join(prefixe, e.name);
     if (e.isDirectory()) return lister(dossier, relatif);
     return e.isFile() ? [relatif] : [];
@@ -93,6 +97,8 @@ const nomsSections = Object.keys(sections);
 const rang = (nom) => (nomsSections.includes(nom) ? nomsSections.indexOf(nom) : nomsSections.length);
 const libelle = (nom) => sections[nom] ?? nom.charAt(0).toUpperCase() + nom.slice(1).replaceAll('-', ' ');
 
+const comparer = (a, b) => a.ordre - b.ordre || a.label.localeCompare(b.label, 'fr', { numeric: true });
+
 /** Construit le menu d'un dossier : ses pages, puis ses sous-dossiers. */
 function construireMenu(pages, prefixe) {
   const directes = [];
@@ -104,7 +110,7 @@ function construireMenu(pages, prefixe) {
     else dossiers.set(reste[0], [...(dossiers.get(reste[0]) ?? []), page]);
   }
   directes.sort((a, b) =>
-    Number(b.id === prefixe) - Number(a.id === prefixe) || a.ordre - b.ordre || a.label.localeCompare(b.label, 'fr'));
+    Number(b.id === prefixe) - Number(a.id === prefixe) || comparer(a, b));
   return [
     ...directes.filter((p) => !p.cache).map((p) => ({ slug: p.id, label: p.label })),
     ...[...dossiers].sort(([a], [b]) => rang(a) - rang(b) || a.localeCompare(b, 'fr')).map(([nom, contenu]) => ({
@@ -114,33 +120,68 @@ function construireMenu(pages, prefixe) {
   ];
 }
 
-function importer(projet) {
-  const depot = recuperer(projet);
+async function importer(projet, depot = recuperer(projet)) {
   const source = path.join(depot, projet.path);
   if (!fs.existsSync(source)) throw new Error(`dossier « ${projet.path} » introuvable`);
 
-  const liste = lister(source);
+  const avertissements = [];
+  const liste = lister(source).filter((f) => {
+    if (!projet.contribution || f === 'projet.yml') return !projet.contribution;
+    if (!estAccepte(f)) avertissements.push(`${f} : format non accepté, fichier ignoré`);
+    return estAccepte(f);
+  });
   const fichiers = new Set(liste);
   const dates = datesDeModification(depot, projet.path);
   const pages = [];
-  const avertissements = [];
+  let introduction;
+  const ecrire = (destination, contenu) => {
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    fs.writeFileSync(destination, contenu);
+  };
 
   for (const fichier of liste) {
     if (/\.mdx$/i.test(fichier)) {
       // Le MDX exécute du code pendant le build du portail.
       avertissements.push(`${fichier} : format .mdx ignoré`);
-    } else if (/\.md$/i.test(fichier)) {
-      const id = idPage(projet.slug, fichier, fichiers);
+    } else if (estPage(fichier, projet)) {
+      const id = idPage(projet, fichier, fichiers);
       if (pages.some((p) => p.id === id)) throw new Error(`deux pages donnent l'adresse « ${id} »`);
-      const resultat = transformerPage(fs.readFileSync(path.join(source, fichier), 'utf8'),
-        { fichier, fichiers, projet, base: BASE, misAJour: dates.get(fichier) });
+      let contenu = fs.readFileSync(path.join(source, fichier));
+      if (/\.docx$/i.test(fichier)) {
+        const word = await convertirWord(contenu, `${id.split('/').pop()}-image`).catch((e) => {
+          throw new Error(`${fichier} : ${e.message}`);
+        });
+        avertissements.push(...word.avertissements.map((a) => `${fichier} : ${a}`));
+        for (const image of word.images) {
+          const chemin = path.posix.join(path.posix.dirname(fichier), image.nom);
+          fichiers.add(chemin);
+          ecrire(path.join(FICHIERS, projet.slug, chemin), image.contenu);
+        }
+        contenu = word.markdown;
+      }
+      const accueil = projet.contribution && id === projet.slug;
+      if (accueil) {
+        if (introduction) throw new Error('une seule page « index » est possible');
+        introduction = { fichier, contenu: String(contenu) };
+        continue;
+      }
+      const resultat = transformerPage(String(contenu), {
+        fichier, fichiers, projet, base: BASE, misAJour: dates.get(fichier),
+        titreParDefaut: projet.contribution ? titreDepuisNom(fichier) : undefined,
+      });
       avertissements.push(...resultat.avertissements.map((a) => `${fichier} : ${a}`));
       const index = /^(index|readme)\.md$/i.test(path.posix.basename(fichier)) && id.split('/').length === fichier.split('/').length;
       const destination = path.join(PAGES, index ? `${id}/index.md` : `${id}.md`);
-      fs.mkdirSync(path.dirname(destination), { recursive: true });
-      fs.writeFileSync(destination, resultat.contenu);
-      const { title, sidebar } = resultat.meta;
-      pages.push({ id, index, label: sidebar.label ?? title, ordre: sidebar.order ?? Infinity, cache: sidebar.hidden });
+      ecrire(destination, resultat.contenu);
+      const { title, description, sidebar } = resultat.meta;
+      // « 01 - Préparer.docx » : le numéro fixe l'ordre.
+      const numero = projet.contribution && /^\d+(?=[\s._-])/.exec(path.posix.basename(fichier));
+      pages.push({
+        id, index, fichier, titre: title, description,
+        label: sidebar.label ?? title,
+        ordre: sidebar.order ?? (numero ? Number(numero[0]) : Infinity),
+        cache: sidebar.hidden,
+      });
     } else {
       const destination = path.join(FICHIERS, projet.slug, fichier);
       fs.mkdirSync(path.dirname(destination), { recursive: true });
@@ -149,6 +190,22 @@ function importer(projet) {
         avertissements.push(`${fichier} : rendu .svg manquant`);
       }
     }
+  }
+  if (projet.contribution) {
+    if (!pages.length && !liste.length) throw new Error('aucun document');
+    // Le titre vient de projet.yml : celui de l'introduction ferait doublon.
+    const texte = separerFrontmatter(introduction?.contenu ?? '').corps.replace(/^\s*# .*\n?/, '');
+    const markdown = construireAccueil(projet, [...pages].sort(comparer), liste, { introduction: texte });
+    const entete = stringify({ title: projet.label, description: projet.description, sidebar: { label: 'Accueil' } });
+    const { contenu, avertissements: a } = transformerPage(
+      `---\n${entete}---\n${markdown}`,
+      {
+        fichier: introduction?.fichier ?? 'projet.yml', fichiers, projet, base: BASE,
+        misAJour: [...dates.values()].sort((x, y) => y - x)[0],
+      });
+    avertissements.push(...a.map((m) => `accueil : ${m}`));
+    ecrire(path.join(PAGES, projet.slug, 'index.md'), contenu);
+    pages.push({ id: projet.slug, index: true, label: 'Accueil', ordre: 0 });
   }
   if (!pages.some((p) => p.id === projet.slug)) throw new Error(`« ${projet.path}/index.md » est obligatoire`);
 
@@ -165,25 +222,75 @@ const vus = new Set();
 const resultat = [];
 let total = 0;
 let echecs = 0;
+let ignores = 0;
+const signaler = (message) => {
+  console.warn(`  ⚠ ${message}`);
+  // Visible dans le résumé du workflow GitHub.
+  if (process.env.GITHUB_ACTIONS) console.log(`::warning::${message.replace(/%/g, '%25').replace(/\r?\n/g, ' ')}`);
+};
+const messageDe = (e) => e.stderr?.trim() || e.message;
+
+async function ajouter(projet, depot) {
+  const { avertissements, ...contenu } = await importer(projet, depot);
+  const { slug, label, description = '', domaine = '', statut = '', repo, interne = false, contribution = false } = projet;
+  resultat.push({ slug, label, description, domaine, statut, repo, interne, contribution, ...contenu });
+  console.log(`✓ ${slug} : ${contenu.pages} page${contenu.pages > 1 ? 's' : ''}`);
+  avertissements.forEach((a) => signaler(`${slug} : ${a}`));
+  total += avertissements.length;
+}
+
 for (const declaration of projets) {
-  const projet = { ref: 'main', path: 'docs', ...declaration };
   try {
+    const projet = { ref: 'main', path: 'docs', ...declaration };
     verifier(projet, vus);
-    const { avertissements, ...contenu } = importer(projet);
-    const { slug, label, description = '', domaine = '', statut = '', repo, interne = false } = projet;
-    resultat.push({ slug, label, description, domaine, statut, repo, interne, ...contenu });
-    console.log(`✓ ${slug} : ${contenu.pages} pages`);
-    avertissements.forEach((a) => console.warn(`  ⚠ ${a}`));
-    total += avertissements.length;
+    await ajouter(projet);
   } catch (e) {
     echecs++;
-    console.error(`✗ ${projet.slug} : ${e.stderr?.trim() || e.message}`);
+    console.error(`✗ ${declaration.slug} : ${messageDe(e)}`);
   }
 }
 
-// Un projet manquant arrête tout : le site déjà en ligne reste en place, complet.
-if (echecs || (STRICT && total)) {
-  console.error(`\nSynchronisation interrompue : ${echecs} projet(s) en échec, ${total} avertissement(s).`);
+/** Chaque dossier du dépôt de contributions est un projet. */
+async function ajouterContributions({ repo, ref = 'main' }) {
+  const depot = recuperer({ slug: 'contributions', repo, ref });
+  const dossiers = fs.readdirSync(depot, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && !/^[._]/.test(e.name) && e.name !== 'node_modules')
+    .map((e) => e.name)
+    .sort((a, b) => a.localeCompare(b, 'fr'));
+  for (const dossier of dossiers) {
+    const slug = enSlug(dossier);
+    let accepte = false;
+    try {
+      const fiche = path.join(depot, dossier, 'projet.yml');
+      if (!fs.existsSync(fiche) || !fs.lstatSync(fiche).isFile()) throw new Error('fichier projet.yml manquant');
+      const projet = { ...lireProjet(fs.readFileSync(fiche, 'utf8')), slug, repo, ref, path: dossier, contribution: true };
+      verifier(projet, vus);
+      accepte = true;
+      await ajouter(projet, depot);
+    } catch (e) {
+      // Une contribution mal remplie est écartée, sans bloquer les autres projets.
+      ignores++;
+      if (accepte) {
+        // Retire ce qui a déjà été écrit, seulement si l'adresse appartient à cette contribution.
+        fs.rmSync(path.join(PAGES, slug), { recursive: true, force: true });
+        fs.rmSync(path.join(FICHIERS, slug), { recursive: true, force: true });
+      }
+      signaler(`contribution « ${dossier} » écartée : ${messageDe(e)}`);
+    }
+  }
+}
+if (contributions) {
+  try {
+    await ajouterContributions(contributions);
+  } catch (e) {
+    echecs++;
+    console.error(`✗ contributions : ${messageDe(e)}`);
+  }
+}
+
+// Un projet déclaré qui manque arrête tout : le site déjà en ligne reste en place, complet.
+if (echecs || (STRICT && (total || ignores))) {
+  console.error(`\nSynchronisation interrompue : ${echecs} projet(s) en échec, ${ignores} contribution(s) écartée(s), ${total} avertissement(s).`);
   process.exit(1);
 }
 fs.mkdirSync(GENERE, { recursive: true });

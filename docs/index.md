@@ -20,5 +20,6 @@ mettre en favori ou la partager.
 ## Pour aller plus loin
 
 - [Utiliser la documentation avec une IA](./utiliser-avec-une-ia.md)
+- [Publier un document, sans Git](./projets/publier-un-document.md)
 - [Ajouter un projet](./projets/ajouter-un-projet.md)
 - [Publier automatiquement](./projets/publication-automatique.md)

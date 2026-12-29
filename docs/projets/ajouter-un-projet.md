@@ -5,6 +5,8 @@ sidebar:
   order: 1
 ---
 
+Pour quelques documents seulement, voir plutôt [Publier un document](./publier-un-document.md).
+
 ## 1. Préparer le dépôt du projet
 
 Partir du modèle [astro-projet-vaudtax](https://github.com/BMawie/astro-projet-vaudtax),

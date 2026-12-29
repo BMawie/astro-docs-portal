@@ -9,9 +9,9 @@ const lien = (url, plus) => convertirLien(url, { ...ctx, ...plus });
 const corps = (source) => transformerPage(source, ctx).contenu.split('---\n\n').slice(1).join('---\n\n');
 
 test('identifiants de page', () => {
-  assert.equal(idPage('demo', 'index.md', fichiers), 'demo');
-  assert.equal(idPage('demo', 'guides/README.md', fichiers), 'demo/guides');
-  assert.equal(idPage('demo', 'reference/Mon API.md', fichiers), 'demo/reference/mon-api');
+  assert.equal(idPage(projet, 'index.md', fichiers), 'demo');
+  assert.equal(idPage(projet, 'guides/README.md', fichiers), 'demo/guides');
+  assert.equal(idPage(projet, 'reference/Mon API.md', fichiers), 'demo/reference/mon-api');
 });
 
 test('liens vers des pages, des dossiers et des fichiers', () => {

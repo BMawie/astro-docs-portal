@@ -4,6 +4,9 @@ Portail [Astro Starlight](https://starlight.astro.build) qui réunit la document
 plusieurs dépôts GitHub. Chaque projet garde sa documentation dans son dossier `docs/` ;
 le portail la récupère, la convertit et la publie en un seul site statique.
 
+Les petits projets sans dépôt propre sont dans
+[astro-docs-contributions](https://github.com/BMawie/astro-docs-contributions) : un dossier y est un projet.
+
 Modèle pour un nouveau projet : [astro-projet-vaudtax](https://github.com/BMawie/astro-projet-vaudtax).
 
 ## Démarrer
@@ -25,7 +28,7 @@ npm run dev
 
 | Variable | Rôle |
 |---|---|
-| `PROJETS_LOCAUX` | Lire un projet depuis un dossier : `vaudtax=../astro-projet-vaudtax` |
+| `PROJETS_LOCAUX` | Lire un projet depuis un dossier : `vaudtax=../astro-projet-vaudtax`, `contributions=../astro-docs-contributions` |
 | `STRICT=1` | Échouer si un lien est cassé |
 | `GIT_TOKEN` | Lire des dépôts privés |
 | `SITE_URL`, `BASE_PATH` | Adresse et sous-chemin de publication |
@@ -44,6 +47,7 @@ npm run dev
 `src/content/docs/<projet>/`, `src/generated/` et `public/fichiers/` sont générés :
 ne pas les modifier.
 
+- [Publier un document, sans Git](docs/projets/publier-un-document.md)
 - [Ajouter un projet](docs/projets/ajouter-un-projet.md)
 - [Publier automatiquement](docs/projets/publication-automatique.md)
 - [Utiliser avec une IA](docs/utiliser-avec-une-ia.md)
@@ -61,6 +65,7 @@ documentation interne, héberger `dist/` derrière une authentification et défi
 `SITE_URL` et `BASE_PATH` (`/` pour la racine d'un domaine).
 
 Si un projet ne peut pas être récupéré, le build échoue et la version en ligne est conservée.
+Une contribution mal remplie est seulement écartée, avec un avertissement dans le workflow.
 
 ## Identité visuelle
 
