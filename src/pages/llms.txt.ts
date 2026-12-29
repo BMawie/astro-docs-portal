@@ -1,6 +1,6 @@
 // Plan du portail pour les IA, au format https://llmstxt.org
 import type { APIRoute } from 'astro';
-import { TITRE } from '../../portail.config.mjs';
+import { BANDEAU, TITRE } from '../../portail.config.mjs';
 import { libelleSection, lien, listerPages, projets, texte } from '../lib/portail';
 
 export const GET: APIRoute = async ({ site }) => {
@@ -18,6 +18,7 @@ export const GET: APIRoute = async ({ site }) => {
   return texte([
     `# ${TITRE}`,
     '> Documentation des projets de la DGNSI, regroupée par projet puis par section.',
+    ...(BANDEAU ? [`**${BANDEAU}**`] : []),
     `Chaque page est disponible en Markdown en remplaçant la barre finale de son adresse par \`.md\`. Le catalogue structuré est dans [catalogue.json](${url('catalogue.json')}).`,
     ...blocs,
   ].join('\n\n') + '\n');

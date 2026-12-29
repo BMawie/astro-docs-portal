@@ -1,8 +1,11 @@
 import { defineRouteMiddleware } from '@astrojs/starlight/route-data';
+import { BANDEAU } from '../portail.config.mjs';
 import { lien, situer } from './lib/portail';
 
 export const onRequest = defineRouteMiddleware((contexte) => {
   const route = contexte.locals.starlightRoute;
+  if (BANDEAU) route.entry.data.banner = { content: BANDEAU };
+
   const { projet } = situer(route.id);
   if (!projet) return;
 

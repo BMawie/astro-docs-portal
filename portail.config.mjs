@@ -2,6 +2,8 @@
 const base = (process.env.BASE_PATH ?? '/').replace(/^\/*|\/*$/g, '');
 
 export const TITRE = 'Documentation DGNSI';
+/** Bandeau affiché sur toutes les pages et repris dans les versions pour IA. Vide : pas de bandeau. */
+export const BANDEAU = 'Démonstration, contenu fictif';
 export const SITE = process.env.SITE_URL || 'http://localhost:4321';
 /** Toujours entouré de barres obliques : « / » ou « /portail/ ». */
 export const BASE = base ? `/${base}/` : '/';

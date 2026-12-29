@@ -1,4 +1,5 @@
 import { getCollection } from 'astro:content';
+import { BANDEAU } from '../../portail.config.mjs';
 import donnees from '../generated/portail.json';
 
 export interface Projet {
@@ -68,6 +69,7 @@ export function enMarkdown(page: Page, site: URL | undefined) {
   const corps = page.corps.replaceAll(`](${BASE}`, `](${absolu(BASE)}`).replaceAll(`](<${BASE}`, `](<${absolu(BASE)}`).trim();
   return [
     `# ${page.titre}`,
+    BANDEAU && `**${BANDEAU}**`,
     page.description && `> ${page.description}`,
     [
       `- Projet : ${page.projet.label}`,

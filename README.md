@@ -67,6 +67,11 @@ documentation interne, héberger `dist/` derrière une authentification et défi
 Si un projet ne peut pas être récupéré, le build échoue et la version en ligne est conservée.
 Une contribution mal remplie est seulement écartée, avec un avertissement dans le workflow.
 
+## Bandeau
+
+Le bandeau « Démonstration, contenu fictif » se modifie ou se retire avec `BANDEAU`, dans
+`portail.config.mjs`. Le retirer quand les projets d'exemple sont remplacés.
+
 ## Identité visuelle
 
 Le vert est une approximation, à remplacer par la valeur de la charte graphique de l'État
