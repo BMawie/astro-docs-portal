@@ -1,0 +1,234 @@
+---
+import { libelleSection, lien, listerPages, projets } from '../lib/portail';
+
+const pages = await listerPages();
+const applicatifs = projets.filter((p) => !p.interne);
+const pagesApplicatives = pages.filter((p) => !p.projet.interne);
+const recentes = pagesApplicatives
+  .filter((p) => p.misAJour)
+  .sort((a, b) => b.misAJour!.getTime() - a.misAJour!.getTime())
+  .slice(0, 5);
+const besoins = [
+  { section: 'metier', texte: 'Comprendre la prestation, ses règles et son vocabulaire' },
+  { section: 'guides', texte: 'Installer un projet et contribuer' },
+  { section: 'architecture', texte: 'Voir les composants, les flux et les décisions' },
+  { section: 'exploitation', texte: 'Déployer et traiter un incident' },
+  { section: 'reference', texte: 'Consulter une API ou une configuration' },
+].filter((b) => pagesApplicatives.some((p) => p.section === b.section));
+const date = new Intl.DateTimeFormat('fr-CH', { dateStyle: 'long', timeZone: 'Europe/Zurich' });
+---
+
+<div class="accueil not-content">
+  <p class="intro">Le métier, l'architecture, l'exploitation et la référence de chaque projet, au même endroit.</p>
+
+  <ouvrir-recherche>
+    <button type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+      <span>Rechercher dans tous les projets</span>
+    </button>
+  </ouvrir-recherche>
+
+  <section aria-labelledby="projets">
+    <div class="tete">
+      <h2 id="projets">Projets</h2>
+      {applicatifs.length > 6 && (
+        <filtre-projets>
+          <input type="search" placeholder="Filtrer les projets" aria-label="Filtrer les projets" />
+        </filtre-projets>
+      )}
+    </div>
+    <ul class="projets">
+      {applicatifs.map((p) => {
+        const siennes = pages.filter((page) => page.projet === p);
+        const sections = [...new Set(siennes.map((page) => page.section).filter(Boolean))];
+        return (
+          <li data-projet>
+            <div>
+              <h3><a href={lien(`${p.slug}/`)}>{p.label}</a></h3>
+              <p class="meta">{[p.domaine, p.statut, `${p.pages} pages`].filter(Boolean).join(' · ')}</p>
+            </div>
+            <div>
+              <p>{p.description}</p>
+              <ul class="sections">
+                {sections.map((s) => (
+                  <li><a href={lien(`${siennes.find((page) => page.section === s)!.id}/`)}>{libelleSection(s)}</a></li>
+                ))}
+              </ul>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  </section>
+
+  <div class="colonnes">
+    <section aria-labelledby="besoins">
+      <h2 id="besoins">Par besoin</h2>
+      <ul class="liste">
+        {besoins.map((b) => (
+          <li>
+            <a href={lien(`toutes-les-pages/?section=${b.section}`)}>{libelleSection(b.section)}</a>
+            <span>{b.texte}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+    {recentes.length > 0 && (
+      <section aria-labelledby="recentes">
+        <h2 id="recentes">Mises à jour récentes</h2>
+        <ul class="liste">
+          {recentes.map((p) => (
+            <li>
+              <a href={lien(`${p.id}/`)}>{p.titre}</a>
+              <span>{p.projet.label} · <time datetime={p.misAJour!.toISOString()}>{date.format(p.misAJour)}</time></span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+  </div>
+</div>
+
+<script>
+  class OuvrirRecherche extends HTMLElement {
+    connectedCallback() {
+      this.querySelector('button')!.addEventListener('click', (e) => {
+        // Sans cela, la fenêtre de recherche se refermerait sur ce même clic.
+        e.stopPropagation();
+        document.querySelector<HTMLButtonElement>('site-search button[data-open-modal]')?.click();
+      });
+    }
+  }
+  customElements.define('ouvrir-recherche', OuvrirRecherche);
+
+  const simplifier = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  class FiltreProjets extends HTMLElement {
+    connectedCallback() {
+      const champ = this.querySelector('input')!;
+      const lignes = [...document.querySelectorAll<HTMLElement>('[data-projet]')];
+      champ.addEventListener('input', () => {
+        const q = simplifier(champ.value.trim());
+        for (const l of lignes) l.hidden = !simplifier(l.textContent ?? '').includes(q);
+      });
+    }
+  }
+  customElements.define('filtre-projets', FiltreProjets);
+</script>
+
+<style>
+  .accueil {
+    display: grid;
+    gap: 3rem;
+  }
+  .intro {
+    max-width: 38rem;
+    margin-bottom: -1.75rem;
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-lg);
+  }
+  ouvrir-recherche button {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    max-width: 38rem;
+    padding: 0.875rem 1rem;
+    border: 1px solid var(--vd-bordure-champ);
+    border-radius: var(--vd-rayon);
+    background: var(--sl-color-bg);
+    color: var(--sl-color-gray-2);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  ouvrir-recherche button:hover {
+    border-color: var(--sl-color-text-accent);
+  }
+  ouvrir-recherche svg {
+    flex: none;
+    color: var(--sl-color-text-accent);
+  }
+  h2 {
+    color: var(--sl-color-white);
+    font-size: var(--sl-text-2xl);
+    font-weight: 650;
+    line-height: 1.3;
+  }
+  h3 {
+    font-size: var(--sl-text-xl);
+    line-height: 1.3;
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  a {
+    color: var(--sl-color-text-accent);
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
+  }
+  .tete {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+  }
+  input {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--vd-bordure-champ);
+    border-radius: var(--vd-rayon);
+    background: var(--sl-color-bg);
+    color: var(--sl-color-white);
+    font: inherit;
+  }
+  .projets {
+    margin-top: 1rem;
+    border-top: 1px solid var(--sl-color-hairline-light);
+  }
+  [data-projet] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 0.5rem 2rem;
+    padding-block: 1.25rem;
+    border-bottom: 1px solid var(--sl-color-hairline-light);
+  }
+  [data-projet][hidden] {
+    display: none;
+  }
+  .meta,
+  .liste span {
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-sm);
+  }
+  .sections {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    margin-top: 0.5rem;
+    font-size: var(--sl-text-sm);
+  }
+  .colonnes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+    gap: 3rem;
+  }
+  .liste {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 1rem;
+  }
+  .liste :is(a, span) {
+    display: block;
+  }
+  .liste a {
+    width: fit-content;
+    font-weight: 600;
+  }
+  @media (max-width: 40rem) {
+    [data-projet] {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

@@ -1,0 +1,109 @@
+---
+import Defaut from '@astrojs/starlight/components/PageTitle.astro';
+import { libelleSection, lien, situer } from '../lib/portail';
+
+const { id, entry } = Astro.locals.starlightRoute;
+const { projet, dossiers } = situer(id);
+// Plusieurs projets ont une « Vue d'ensemble » : les résultats de recherche précisent lequel.
+const titreRecherche = projet && id !== projet.slug ? `${entry.data.title} · ${projet.label}` : entry.data.title;
+---
+
+{projet && (
+  <nav class="fil" aria-label="Fil d'Ariane" data-pagefind-ignore>
+    <ol>
+      <li><a href={lien()}>Accueil</a></li>
+      {id !== projet.slug && <li><a href={lien(`${projet.slug}/`)}>{projet.label}</a></li>}
+      {dossiers.map((d, i) => (
+        <li>
+          {i === 0
+            ? <a href={lien(`toutes-les-pages/?projet=${projet.slug}&section=${d}`)}>{libelleSection(d)}</a>
+            : libelleSection(d)}
+        </li>
+      ))}
+    </ol>
+  </nav>
+)}
+
+<Defaut />
+
+{projet && (
+  <>
+    <span hidden data-titre={titreRecherche} data-pagefind-meta="title[data-titre]"></span>
+    <span hidden data-pagefind-filter={`Projet:${projet.label}`}></span>
+    {dossiers[0] && <span hidden data-pagefind-filter={`Section:${libelleSection(dossiers[0])}`}></span>}
+    <copier-markdown class="actions print:hidden" data-pagefind-ignore data-url={lien(`${id}.md`)}>
+      <button type="button">Copier en Markdown</button>
+      <a href={lien(`${id}.md`)}>Voir en Markdown</a>
+      <span role="status"></span>
+    </copier-markdown>
+  </>
+)}
+
+<script>
+  class CopierMarkdown extends HTMLElement {
+    connectedCallback() {
+      const statut = this.querySelector('[role=status]')!;
+      this.querySelector('button')!.addEventListener('click', async () => {
+        try {
+          const reponse = await fetch(this.dataset.url!);
+          if (!reponse.ok) throw new Error(String(reponse.status));
+          await navigator.clipboard.writeText(await reponse.text());
+          statut.textContent = 'Page copiée';
+        } catch {
+          statut.textContent = 'Copie impossible. Utilisez « Voir en Markdown ».';
+        }
+        setTimeout(() => (statut.textContent = ''), 4000);
+      });
+    }
+  }
+  customElements.define('copier-markdown', CopierMarkdown);
+</script>
+
+<style>
+  .fil ol {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-sm);
+  }
+  .fil li + li::before {
+    content: '/';
+    margin-inline: 0.5rem;
+    color: var(--sl-color-gray-4);
+  }
+  .fil a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .fil a:hover {
+    color: var(--sl-color-text-accent);
+    text-decoration: underline;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin-top: 1rem;
+    font-size: var(--sl-text-sm);
+  }
+  button {
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--vd-bordure-champ);
+    border-radius: var(--vd-rayon);
+    background: transparent;
+    color: var(--sl-color-white);
+    font: inherit;
+    cursor: pointer;
+  }
+  button:hover {
+    border-color: var(--sl-color-text-accent);
+    color: var(--sl-color-text-accent);
+  }
+  .actions a {
+    color: var(--sl-color-gray-2);
+  }
+</style>

@@ -1,0 +1,60 @@
+---
+import Defaut from '@astrojs/starlight/components/Sidebar.astro';
+import { lien, projets, situer } from '../lib/portail';
+
+const { projet } = situer(Astro.locals.starlightRoute.id);
+const domaines = [...new Set(projets.map((p) => p.domaine))];
+---
+
+{projet && (
+  <choix-projet>
+    <label for="choix-projet">Projet</label>
+    <select id="choix-projet" autocomplete="off">
+      {domaines.map((domaine) => {
+        const options = projets.filter((p) => p.domaine === domaine).map((p) => (
+          <option value={lien(`${p.slug}/`)} selected={p === projet}>{p.label}</option>
+        ));
+        return domaine ? <optgroup label={domaine}>{options}</optgroup> : options;
+      })}
+    </select>
+  </choix-projet>
+)}
+<Defaut />
+
+<script>
+  class ChoixProjet extends HTMLElement {
+    connectedCallback() {
+      const select = this.querySelector('select')!;
+      const initial = select.value;
+      select.addEventListener('change', () => location.assign(select.value));
+      // Au retour arrière, le navigateur peut restaurer l'ancien choix.
+      window.addEventListener('pageshow', () => (select.value = initial));
+    }
+  }
+  customElements.define('choix-projet', ChoixProjet);
+</script>
+
+<style>
+  choix-projet {
+    display: block;
+    margin-bottom: 1.25rem;
+  }
+  label {
+    display: block;
+    margin-bottom: 0.25rem;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-xs);
+  }
+  select {
+    width: 100%;
+    padding: 0.5rem 0.625rem;
+    border: 1px solid var(--vd-bordure-champ);
+    border-radius: var(--vd-rayon);
+    background: var(--sl-color-bg);
+    color: var(--sl-color-white);
+    font: inherit;
+    font-size: var(--sl-text-sm);
+    font-weight: 600;
+    cursor: pointer;
+  }
+</style>

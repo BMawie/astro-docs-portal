@@ -1,0 +1,102 @@
+/*
+  Couleurs du portail.
+  Le vert est une approximation : remplacer les trois valeurs --sl-color-accent*
+  (thèmes clair et sombre) par celles de la charte graphique de l'État de Vaud.
+*/
+:root {
+  --sl-font: 'Public Sans Variable';
+  --vd-vert: #007a3d;
+  --vd-rayon: 4px;
+  --vd-bordure-champ: var(--sl-color-gray-3);
+
+  --sl-color-accent-low: #0b3a22;
+  --sl-color-accent: #1a8f50;
+  --sl-color-accent-high: #8fd9ae;
+  --sl-color-white: #ffffff;
+  --sl-color-gray-1: #ecefed;
+  --sl-color-gray-2: #c3c9c5;
+  --sl-color-gray-3: #8e9791;
+  --sl-color-gray-4: #59615c;
+  --sl-color-gray-5: #353b37;
+  --sl-color-gray-6: #1f2421;
+  --sl-color-black: #151917;
+
+  --sl-content-width: 47rem;
+  --sl-text-h1: 2.125rem;
+  --sl-text-h2: 1.5rem;
+  --sl-text-h3: 1.25rem;
+  --sl-text-h4: 1.0625rem;
+  --sl-line-height: 1.65;
+}
+
+:root[data-theme='light'] {
+  --sl-color-accent-low: #dcefe4;
+  --sl-color-accent: #007a3d;
+  --sl-color-accent-high: #00552b;
+  --sl-color-text-accent: #00703a;
+  --sl-color-white: #161a18;
+  --sl-color-gray-1: #242a26;
+  --sl-color-gray-2: #3a423d;
+  --sl-color-gray-3: #59635d;
+  --sl-color-gray-4: #8a938d;
+  --sl-color-gray-5: #c5cbc7;
+  --sl-color-gray-6: #edf0ee;
+  --sl-color-gray-7: #f6f8f7;
+  --sl-color-black: #ffffff;
+  --sl-color-bg-nav: #ffffff;
+}
+
+/* Bandeau vert, repère d'identité du portail. */
+header.header {
+  border-top: 4px solid var(--vd-vert);
+}
+
+.site-title {
+  color: var(--sl-color-white);
+  font-size: var(--sl-text-lg);
+}
+
+/* Entre tablette et bureau, la recherche passe avant les liens secondaires. */
+@media (min-width: 50rem) and (max-width: 72rem) {
+  .right-group .social-icons {
+    display: none;
+  }
+}
+
+.pagination-links a {
+  border-radius: var(--vd-rayon);
+  box-shadow: none;
+}
+.pagination-links .link-title {
+  font-size: var(--sl-text-lg);
+}
+
+/* Les encadrés des projets sont des citations, lisibles aussi sur GitHub. */
+.sl-markdown-content blockquote:not(.not-content *) {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--sl-color-hairline-light);
+  border-radius: var(--vd-rayon);
+  background: var(--sl-color-gray-6);
+}
+:root[data-theme='light'] .sl-markdown-content blockquote:not(.not-content *) {
+  background: var(--sl-color-gray-7);
+}
+
+/* Une référence comme « RM-01 » ne se coupe pas. */
+.sl-markdown-content td:first-child {
+  hyphens: none;
+}
+
+/* Fenêtre de recherche plus large, pour laisser la place aux filtres. */
+@media (min-width: 50rem) {
+  site-search dialog {
+    max-width: 56rem;
+  }
+}
+
+/* Diagrammes Mermaid aux couleurs du portail. Les styles propres à un diagramme restent prioritaires. */
+pre.mermaid svg .node .label-container {
+  fill: var(--sl-color-accent-low) !important;
+  stroke: var(--sl-color-accent) !important;
+  filter: none !important;
+}

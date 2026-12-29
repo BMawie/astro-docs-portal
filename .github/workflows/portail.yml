@@ -1,0 +1,76 @@
+name: Portail
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  # Envoyé par les projets quand leur documentation change.
+  repository_dispatch:
+    types: [docs-modifiees]
+  # Rattrapage nocturne.
+  schedule:
+    - cron: '17 2 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portail-${{ github.event_name == 'pull_request' && github.ref || 'publication' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+      # Valeurs par défaut pour GitHub Pages. À surcharger pour un autre hébergement.
+      SITE_URL: ${{ vars.SITE_URL || format('https://{0}.github.io', github.repository_owner) }}
+      BASE_PATH: ${{ vars.BASE_PATH || github.event.repository.name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # dates de mise à jour de l'aide du portail
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+      # Facultatif : accès aux dépôts privés. Jamais dans une pull request.
+      - uses: actions/create-github-app-token@v3
+        id: app
+        if: vars.DOCS_APP_ID != '' && github.event_name != 'pull_request'
+        with:
+          app-id: ${{ vars.DOCS_APP_ID }}
+          private-key: ${{ secrets.DOCS_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-contents: read
+
+      - run: npm run build
+        env:
+          GIT_TOKEN: ${{ steps.app.outputs.token }}
+          # Un lien cassé bloque une pull request, pas la publication des autres projets.
+          STRICT: ${{ github.event_name == 'pull_request' && '1' || '0' }}
+
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.PUBLIER_PAGES == 'true'
+        with:
+          path: dist
+
+  publier:
+    needs: construire
+    # Désactivé par défaut : le site GitHub Pages est public.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.PUBLIER_PAGES == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publication.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: publication

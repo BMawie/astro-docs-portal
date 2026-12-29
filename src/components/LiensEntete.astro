@@ -1,0 +1,26 @@
+---
+import { lien } from '../lib/portail';
+const liens = [
+  { label: 'Toutes les pages', href: lien('toutes-les-pages/') },
+  { label: 'Aide', href: lien('aide/') },
+];
+---
+
+{liens.map(({ label, href }) => (
+  <a {href} aria-current={Astro.url.pathname === href ? 'page' : undefined}>{label}</a>
+))}
+
+<style>
+  a {
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  a:hover,
+  a[aria-current] {
+    color: var(--sl-color-text-accent);
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+  }
+</style>

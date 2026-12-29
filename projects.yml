@@ -1,0 +1,30 @@
+# Projets agrégés par le portail. Voir docs/projets/ajouter-un-projet.md
+
+# Libellés et ordre des dossiers dans la navigation.
+# Un dossier absent de cette liste s'affiche à la fin, sous son propre nom.
+sections:
+  metier: Métier
+  guides: Guides
+  architecture: Architecture
+  decisions: Décisions (ADR)
+  exploitation: Exploitation
+  reference: Référence
+
+projets:
+  - slug: vaudtax
+    label: VaudTax
+    description: Prestation en ligne de déclaration d'impôt des personnes physiques. Projet d'exemple.
+    domaine: Fiscalité
+    statut: Pilote
+    repo: BMawie/astro-projet-vaudtax
+    ref: main
+    path: docs
+
+  # Aide du portail, écrite dans ce dépôt avec les mêmes conventions.
+  - slug: aide
+    label: Aide du portail
+    description: Rechercher, ajouter un projet, utiliser la documentation avec une IA.
+    interne: true
+    repo: BMawie/astro-docs-portal
+    ref: main
+    path: docs

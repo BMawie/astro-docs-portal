@@ -1,0 +1,166 @@
+---
+import { libelleSection, lien, listerPages, projets } from '../lib/portail';
+
+const pages = await listerPages();
+const sections = [...new Set(pages.map((p) => p.section).filter(Boolean))];
+const nom = (section: string) => (section ? libelleSection(section) : 'Présentation');
+---
+
+<liste-pages class="not-content">
+  <form role="search" aria-label="Filtrer les pages">
+    <label>Titre ou description <input name="q" type="search" autocomplete="off" /></label>
+    <label>Projet
+      <select name="projet">
+        <option value="">Tous</option>
+        {projets.map((p) => <option value={p.slug}>{p.label}</option>)}
+      </select>
+    </label>
+    <label>Section
+      <select name="section">
+        <option value="">Toutes</option>
+        {sections.map((s) => <option value={s}>{libelleSection(s)}</option>)}
+      </select>
+    </label>
+  </form>
+  <p role="status" data-total={pages.length}>{pages.length} pages</p>
+
+  {projets.map((projet) => {
+    const siennes = pages.filter((p) => p.projet === projet);
+    return (
+      <section data-groupe>
+        <h2>{projet.label}</h2>
+        <ul>
+          {siennes.map((p) => (
+            <li data-page data-projet={projet.slug} data-section={p.section}>
+              <span class="section">{nom(p.section)}</span>
+              <div>
+                <a href={lien(`${p.id}/`)}>{p.titre}</a>
+                {p.description && <p>{p.description}</p>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  })}
+</liste-pages>
+
+<script>
+  const simplifier = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+  class ListePages extends HTMLElement {
+    connectedCallback() {
+      const form = this.querySelector('form')!;
+      const statut = this.querySelector('[role=status]')!;
+      const lignes = [...this.querySelectorAll<HTMLElement>('[data-page]')];
+      const groupes = [...this.querySelectorAll<HTMLElement>('[data-groupe]')];
+      const champs = [...form.elements] as (HTMLInputElement | HTMLSelectElement)[];
+
+      const filtrer = () => {
+        const [q, projet, section] = champs.map((c) => c.value.trim());
+        const mots = simplifier(q!).split(/\s+/);
+        let visibles = 0;
+        for (const l of lignes) {
+          const contenu = simplifier(l.textContent ?? '');
+          l.hidden = !(
+            (!projet || l.dataset.projet === projet) &&
+            (!section || l.dataset.section === section) &&
+            mots.every((m) => contenu.includes(m))
+          );
+          if (!l.hidden) visibles++;
+        }
+        for (const g of groupes) g.hidden = !g.querySelector('[data-page]:not([hidden])');
+        statut.textContent = visibles
+          ? `${visibles} page${visibles > 1 ? 's' : ''}`
+          : 'Aucune page ne correspond. Retirez un filtre ou essayez la recherche (Ctrl+K).';
+      };
+
+      const depuisUrl = new URLSearchParams(location.search);
+      for (const c of champs) if (depuisUrl.has(c.name)) c.value = depuisUrl.get(c.name)!;
+      filtrer();
+
+      form.addEventListener('submit', (e) => e.preventDefault());
+      form.addEventListener('input', () => {
+        filtrer();
+        // L'adresse garde les filtres : elle peut être partagée ou mise en favori.
+        const params = new URLSearchParams(champs.filter((c) => c.value).map((c) => [c.name, c.value]));
+        history.replaceState(null, '', location.pathname + (params.size ? `?${params}` : ''));
+      });
+    }
+  }
+  customElements.define('liste-pages', ListePages);
+</script>
+
+<style>
+  liste-pages {
+    display: block;
+  }
+  form {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 1rem;
+  }
+  label {
+    color: var(--sl-color-gray-2);
+    font-size: var(--sl-text-sm);
+  }
+  input,
+  select {
+    display: block;
+    width: 100%;
+    height: 2.75rem;
+    margin-top: 0.25rem;
+    padding-inline: 0.75rem;
+    border: 1px solid var(--vd-bordure-champ);
+    border-radius: var(--vd-rayon);
+    background: var(--sl-color-bg);
+    color: var(--sl-color-white);
+    font: inherit;
+    font-size: var(--sl-text-base);
+  }
+  [role='status'] {
+    margin-top: 1rem;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-sm);
+  }
+  section {
+    margin-top: 2rem;
+  }
+  h2 {
+    font-size: var(--sl-text-xl);
+  }
+  ul {
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: grid;
+    grid-template-columns: 9rem 1fr;
+    gap: 0.25rem 1rem;
+    padding-block: 0.625rem;
+    border-top: 1px solid var(--sl-color-hairline-light);
+  }
+  [hidden] {
+    display: none;
+  }
+  .section,
+  li p {
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-sm);
+  }
+  .section {
+    line-height: 1.75rem;
+  }
+  a {
+    color: var(--sl-color-text-accent);
+    font-weight: 600;
+    text-underline-offset: 0.2em;
+  }
+  @media (max-width: 40rem) {
+    form,
+    li {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
